@@ -571,7 +571,20 @@ def admin_step(uid, chat_id, msg=None, skip=False):
         if not channel:
             return say(
                 chat_id,
-                "❌ Kanal topilmadi. Botni kanalga administrator qilib qo'shing va @username yoki -100... ID ni qayta tekshiring.",
+                "❌ Kanal topilmadi. @username yoki -100... ID ni qayta tekshiring.",
+                CANCEL_MARKUP,
+            )
+        bot_info = api("getMe")
+        bot_member = api(
+            "getChatMember",
+            chat_id=data["channel_id"],
+            user_id=bot_info["id"] if bot_info else None,
+        )
+        if not bot_member or bot_member.get("status") not in ("creator", "administrator"):
+            return say(
+                chat_id,
+                "⚠️ Avval botni shu kanalga administrator qilib qo'shing. "
+                "A'zolikni tekshirish ishlashi uchun bot kanal administratori bo'lishi shart.",
                 CANCEL_MARKUP,
             )
         try:
