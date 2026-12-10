@@ -15,7 +15,8 @@ Python 3.9+ va `psycopg` (PostgreSQL uchun). Lokal sinovda SQLite ishlatiladi va
   - 📋 Kontentlar ro'yxati va o'chirish
   - 📣 Hammaga xabar yuborish
   - 📊 Statistika
-  - 📋 Kontentlarni bo'limlar bo'yicha ko'rish (ilova, sayt, video va rasm/fayl media)
+  - 📋 Kontentlarni bo'limlar bo'yicha ko'rish (ilova, sayt, video)
+  - 🖼 Rasmlar, 🎬 videofayllar va 📎 APK/boshqa fayllar uchun alohida ro'yxatlar
   - 🗑 O'chirishdan oldin tasdiqlash oynasi
 - Super Admin uchun 🔒 Majburiy obuna: Telegram kanallarini qo'shish/o'chirish va a'zolikni tekshirish
 - 📩 Aloqa: foydalanuvchi yozgan xabar adminlarga forward qilinadi
