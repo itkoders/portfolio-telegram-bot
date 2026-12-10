@@ -18,6 +18,8 @@ services:
         sync: false          # Dashboard'da kiritiladi
       - key: ADMIN_IDS
         sync: false          # masalan: 123456789
+      - key: SUPER_ADMIN_IDS
+        sync: false          # super admin Telegram ID'si
       - key: DATABASE_URL
         fromDatabase:
           name: portfolio-db
