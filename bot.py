@@ -230,8 +230,13 @@ def get_items(kind):
         ).fetchall()
 
 
-def get_all_items(limit=30):
+def get_all_items(limit=100, kind=None):
     with db() as con:
+        if kind in KINDS:
+            return con.execute(
+                "SELECT * FROM items WHERE kind=? ORDER BY id DESC LIMIT ?",
+                (kind, limit),
+            ).fetchall()
         return con.execute(
             "SELECT * FROM items ORDER BY id DESC LIMIT ?", (limit,)
         ).fetchall()
@@ -444,17 +449,56 @@ def admin_add_kind(chat_id, msg_id):
 
 
 def admin_list(chat_id, msg_id):
-    items = get_all_items()
-    rows = [
-        [btn(f"🗑 #{it['id']} {it['title'][:40]}", f"adm:del:{it['id']}")]
-        for it in items
-    ]
+    rows = []
+    for kind, label in KINDS.items():
+        count = len(get_all_items(limit=500, kind=kind))
+        rows.append([btn(f"{label} · {count} ta", f"adm:list:{kind}")])
+    rows.append([btn("🗂 Barcha kontentlar", "adm:list:all")])
     rows.append([btn("⬅️ Admin", "adm")])
-    if items:
-        text = "📋 Kontentlar. O'chirish uchun ustiga bosing:"
-    else:
-        text = "Hozircha kontent yo'q."
-    show(chat_id, msg_id, text, {"inline_keyboard": rows})
+    show(
+        chat_id,
+        msg_id,
+        "📋 <b>Kontentlarni boshqarish</b>\\n\\nQaysi turdagi kontentni ko'rish yoki o'chirishni tanlang:",
+        {"inline_keyboard": rows},
+    )
+
+
+def admin_list_kind(chat_id, msg_id, kind):
+    items = get_all_items(limit=100) if kind == "all" else get_all_items(limit=100, kind=kind)
+    labels = {"photo": "🖼 Rasm", "video": "🎬 Video", "document": "📎 Fayl"}
+    rows = []
+    for it in items:
+        media_label = labels.get(it["media_type"], "🔗 Havola")
+        kind_label = KINDS.get(it["kind"], it["kind"])
+        title = (it["title"] or "Nomsiz")[:30]
+        rows.append([btn(f"🗑 #{it['id']} · {title} · {media_label}", f"adm:del:confirm:{it['id']}")])
+    rows.append([btn("⬅️ Bo'limlar", "adm:list")])
+    rows.append([btn("⬅️ Admin", "adm")])
+    heading = "Barcha kontentlar" if kind == "all" else KINDS.get(kind, "Kontentlar")
+    body = f"📋 <b>{heading}</b>\\n\\nO'chirish uchun kontentni tanlang.\\n"
+    body += "Ro'yxatda oxirgi 100 ta element ko'rsatiladi." if items else "Bu bo'limda kontent yo'q."
+    show(chat_id, msg_id, body, {"inline_keyboard": rows})
+
+
+def admin_confirm_delete(chat_id, msg_id, item_id):
+    item = get_item(item_id)
+    if not item:
+        return show(chat_id, msg_id, "Bu kontent topilmadi yoki avval o'chirilgan.", {"inline_keyboard": [[btn("⬅️ Ro'yxat", "adm:list")]]})
+    kind = KINDS.get(item["kind"], item["kind"])
+    media = {"photo": "Rasm", "video": "Video", "document": "Fayl"}.get(item["media_type"], "Havola yoki matn")
+    details = (
+        "⚠️ <b>O'chirishni tasdiqlang</b>\\n\\n"
+        f"🆔 ID: <code>{item['id']}</code>\\n"
+        f"📂 Bo'lim: {esc(kind)}\\n"
+        f"📎 Turi: {esc(media)}\\n"
+        f"📝 Nomi: <b>{esc(item['title'])}</b>\\n\\n"
+        "Bu element bot katalogidan olib tashlanadi."
+    )
+    rows = [
+        [btn("🗑 Ha, o'chir", f"adm:del:yes:{item_id}")],
+        [btn("↩️ Yo'q, qaytish", f"adm:list:{item['kind']}")],
+    ]
+    show(chat_id, msg_id, details, {"inline_keyboard": rows})
 
 
 def admin_subscriptions(chat_id, msg_id=None, uid=None):
@@ -725,9 +769,22 @@ def admin_callback(uid, chat_id, msg_id, data):
         return admin_menu(chat_id, uid=uid)
     if data == "adm:list":
         return admin_list(chat_id, msg_id)
-    if data.startswith("adm:del:"):
-        delete_item(int(data.split(":")[2]))
-        return admin_list(chat_id, msg_id)
+    if data.startswith("adm:list:"):
+        return admin_list_kind(chat_id, msg_id, data.split(":")[2])
+    if data.startswith("adm:del:confirm:"):
+        return admin_confirm_delete(chat_id, msg_id, int(data.rsplit(":", 1)[1]))
+    if data.startswith("adm:del:yes:"):
+        item_id = int(data.rsplit(":", 1)[1])
+        delete_item(item_id)
+        return show(
+            chat_id,
+            msg_id,
+            f"✅ #{item_id} kontent katalogdan o'chirildi.",
+            {"inline_keyboard": [
+                [btn("📋 Kontentlar", "adm:list")],
+                [btn("⬅️ Admin", "adm")],
+            ]},
+        )
     if data == "adm:bcast":
         set_state(uid, "bcast")
         return say(chat_id, "📣 Hammaga yuboriladigan matnni yozing:", CANCEL_MARKUP)
