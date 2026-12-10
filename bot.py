@@ -56,7 +56,7 @@ MEDIA_METHODS = {
 
 STEP_PROMPTS = {
     "add:desc": "📝 Tavsifini yozing (yoki o'tkazib yuboring):",
-    "add:media": "🖼 Rasm, video yoki fayl yuboring (yoki o'tkazib yuboring):",
+    "add:media": "📦 Ilova uchun haqiqiy .apk faylini yuboring. Boshqa bo'limlar uchun rasm, video yoki fayl yuborishingiz mumkin (yoki o'tkazib yuboring):",
     "add:link": "🔗 Havola yuboring, https:// bilan boshlansin (yoki o'tkazib yuboring):",
 }
 
@@ -420,7 +420,29 @@ def admin_step(uid, chat_id, msg=None, skip=False):
             elif msg.get("video"):
                 data.update(media_type="video", file_id=msg["video"]["file_id"])
             elif msg.get("document"):
-                data.update(media_type="document", file_id=msg["document"]["file_id"])
+                document = msg["document"]
+                file_name = (document.get("file_name") or "").strip()
+                is_apk = data.get("kind") == "app" and file_name.lower().endswith(".apk")
+                if data.get("kind") == "app" and file_name and not is_apk:
+                    return say(
+                        chat_id,
+                        "⚠️ Ilovalar bo'limida .apk fayl yuboring. Masalan: mening-ilovam.apk",
+                        SKIP_MARKUP,
+                    )
+                data.update(media_type="document", file_id=document["file_id"])
+                if is_apk:
+                    item_id = add_item(
+                        data["kind"],
+                        data["title"],
+                        data.get("description") or None,
+                        None,
+                        data["media_type"],
+                        data["file_id"],
+                    )
+                    clear_state(uid)
+                    say(chat_id, f"✅ APK fayli saqlandi (ID: {item_id}). Foydalanuvchilar uni botdan fayl sifatida yuklab olishi mumkin.")
+                    send_item(chat_id, item_id)
+                    return admin_menu(chat_id)
             else:
                 return say(chat_id, "Rasm, video yoki fayl yuboring, yoki o'tkazib yuboring.", SKIP_MARKUP)
         set_state(uid, "add:link", data)
