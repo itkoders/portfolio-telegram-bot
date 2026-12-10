@@ -25,7 +25,8 @@ Bu fayl botning yo'l xaritasi. Har bir bandni bajarganingizda `[x]` qilib belgil
 
 ## Admin kabineti
 
-- [ ] O'chirishni tasdiqlash ("Ha, o'chir / Yo'q") — hozir bir bosishda o'chadi
+- [x] O'chirishni tasdiqlash ("Ha, o'chir / Yo'q")
+- [x] Kontentlarni bo'limlar bo'yicha alohida ko'rish va o'chirish (ilova, sayt, video)
 - [ ] Kontentni yashirish (draft/published) — tayyor bo'lmaganini ko'rsatmaslik uchun
 - [ ] Foydalanuvchi xabarlariga bevosita javob berish (reply) — hozir faqat forward
 - [ ] Statistika kengaytirilsin: eng ko'p ochilgan kontent, kunlik foydalanuvchilar
@@ -56,8 +57,9 @@ Bu fayl botning yo'l xaritasi. Har bir bandni bajarganingizda `[x]` qilib belgil
 
 ## Tavsiya etilgan navbat
 
-1. Tahrirlash va o'chirishni tasdiqlash (xatolardan himoya)
+1. Kontentni tahrirlash (nom, tavsif, rasm/video, APK va havola)
 2. Sahifalash va qidiruv (kontent ko'paysa kerak bo'ladi)
-3. Ko'rishlar statistikasi (qaysi ilova qiziqtirayotganini bilish)
-4. Mini App (portfolio uchun eng katta ta'sir)
-5. Buyurtma formasi (botni pulga aylantirish)
+3. CSV/JSON zaxira nusxa va tiklash
+4. Ko'rishlar statistikasi va eng mashhur kontent
+5. Telegram Mini App (portfolio uchun zamonaviy katalog)
+6. Buyurtma formasi va yangi kontentni kanalga avtomatik joylash
