@@ -25,10 +25,10 @@ Python 3.9+ va `psycopg` (PostgreSQL uchun). Lokal sinovda SQLite ishlatiladi va
 
 Repo GitHub'da: `itkoders/portfolio-telegram-bot`.
 
-**Variant A — Blueprint (tavsiya etiladi):** `render.yaml` bot servisini ham, PostgreSQL bazasini ham bir vaqtda yaratadi.
+**Variant A — Blueprint (tavsiya etiladi):** `render.yaml` bot servisini ham, PostgreSQL bazasini ham bir vaqtda yaratadi. Ikkalasi ham **bepul**.
 
 1. Render Dashboard → **New** → **Blueprint** → GitHub reponi tanlang.
-2. Render `portfolio-bot` (Background Worker) va `portfolio-db` (PostgreSQL) ni ko'rsatadi → **Apply**.
+2. Render `portfolio-bot` (Web Service, Free) va `portfolio-db` (PostgreSQL, Free) ni ko'rsatadi → **Apply**.
 3. `portfolio-bot` → **Environment** bo'limida qiymatlarni kiriting:
    - `BOT_TOKEN` — BotFather tokeni
    - `ADMIN_IDS` — sizning ID'ingiz, masalan `123456789`
@@ -38,10 +38,11 @@ Repo GitHub'da: `itkoders/portfolio-telegram-bot`.
 **Variant B — qo'lda:**
 
 1. **New** → **PostgreSQL** → nom: `portfolio-db` → yarating. Ichki **Internal Database URL** ni nusxalang.
-2. **New** → **Background Worker** → GitHub reponi ulang.
+2. **New** → **Web Service** → GitHub reponi ulang, plan: **Free**.
    - Runtime: **Python 3**
    - Build Command: `pip install -r requirements.txt`
    - Start Command: `python bot.py`
+   - Health Check Path: `/healthz`
 3. Environment: `BOT_TOKEN`, `ADMIN_IDS`, `DATABASE_URL` (ichki URL) va `PYTHON_VERSION=3.12.8`.
 
 ### Start buyruqlari (Render uchun)
@@ -50,12 +51,17 @@ Repo GitHub'da: `itkoders/portfolio-telegram-bot`.
 |---|---|
 | Build Command | `pip install -r requirements.txt` |
 | Start Command | `python bot.py` |
+| Health Check Path | `/healthz` |
+
+### Bepul rejaning cheklovlari
+
+- **Uxlab qolish:** Bepul Web Service 15 daqiqa so'rovsiz qolsa uxlaydi. Bot o'zini har 10 daqiqada `RENDER_EXTERNAL_URL/healthz` ga so'rov yuborib uyg'oq tutadi. Baribir, uyqudan uyg'onish 30–60 soniya olishi mumkin.
+- **Oylik soat limiti:** Bepul servis oyiga ~750 soat ishlaydi, bu bitta servis uchun 24/7 yetarli.
+- **Bepul PostgreSQL** 30 kundan keyin o'chadi. Render Dashboard'da ogohlantiradi. Doimiy ish uchun pullik tarifga o'ting yoki zaxira oling.
 
 ### Muhim eslatmalar
 
 - **Faqat bitta instance** bo'lsin. Ikkita nusxa bir vaqtda ishlasa, Telegram `409 Conflict` xatosini beradi.
-- **Background Worker** Render'da bepul rejada yo'q (`starter` plan kerak). Bot doimiy ishlashi uchun shu kerak.
-- **Bepul PostgreSQL** 30 kundan keyin o'chadi. Doimiy ishlash uchun `render.yaml` dagi `plan: free` ni `basic-256mb` ga o'zgartiring yoki Dashboard'da tarifni oshiring.
 - Bot ishga tushganda jadvallarni o'zi yaratadi (`schema.sql`, `IF NOT EXISTS`), qo'lda yaratish shart emas.
 
 ## 3. Lokal ishga tushirish

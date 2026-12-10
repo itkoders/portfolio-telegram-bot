@@ -15,10 +15,12 @@ import logging
 import os
 import sqlite3
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
 from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
@@ -559,6 +561,51 @@ def admin_callback(uid, chat_id, msg_id, data):
 
 # ---------------------------------------------------------------------- Main
 
+class _HealthHandler(BaseHTTPRequestHandler):
+    """Render Web Service port talab qiladi: har qanday GET ga 'ok' qaytaradi."""
+
+    def do_GET(self):
+        self._ok(send_body=True)
+
+    def do_HEAD(self):
+        self._ok(send_body=False)
+
+    def _ok(self, send_body):
+        body = b"ok"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if send_body:
+            self.wfile.write(body)
+
+    def log_message(self, *args):  # har bir so'rov logini o'chiramiz
+        pass
+
+
+def _keep_alive(url):
+    """Bepul servis 15 daqiqa so'rovsiz qolsa uxlaydi. Har 10 daqiqada o'zini chaqiramiz."""
+    while True:
+        time.sleep(600)
+        try:
+            urllib.request.urlopen(url.rstrip("/") + "/healthz", timeout=30).read()
+        except Exception as e:  # tarmoq xatosi botni to'xtatmasin
+            log.warning("keep-alive xatosi: %s", e)
+
+
+def start_web_server():
+    port = int(os.environ.get("PORT", "10000"))
+    server = ThreadingHTTPServer(("0.0.0.0", port), _HealthHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    log.info("Health server ishga tushdi: port %s", port)
+
+    # Render web servislarida RENDER_EXTERNAL_URL avtomatik beriladi
+    external = os.environ.get("RENDER_EXTERNAL_URL", "").strip()
+    if external:
+        threading.Thread(target=_keep_alive, args=(external,), daemon=True).start()
+        log.info("Keep-alive yoqildi: %s", external)
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if not BOT_TOKEN:
@@ -566,6 +613,7 @@ def main():
     if not ADMIN_IDS:
         log.warning("ADMIN_IDS bo'sh — admin kabineti ishlamaydi.")
 
+    start_web_server()
     init_db()
     me = api("getMe")
     if not me:
