@@ -8,7 +8,7 @@ Bu fayl botning yo'l xaritasi. Har bir bandni bajarganingizda `[x]` qilib belgil
 - [x] Ilovalar, saytlar, videolar bo'limlari
 - [x] Admin kabineti: bot ichidan kontent qo'shish, tavsif va rasm/fayl yuklash
 - [x] Havola ("🔗 Ochish") tugmasi
-- [ ] Kontentni tahrirlash (nom, tavsif, havolani o'zgartirish) — hozir faqat o'chirish bor
+- [x] Kontentni tahrirlash (nom, tavsif, media va havolani o'zgartirish)
 - [ ] Bo'lim ichida tartib: qaysi kontent tepada turishini tanlash (`order` maydoni)
 - [ ] Kontentga bir nechta rasm (albom) qo'shish
 
