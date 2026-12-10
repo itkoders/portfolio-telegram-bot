@@ -9,6 +9,7 @@ Python 3.9+ va `psycopg` (PostgreSQL uchun). Lokal sinovda SQLite ishlatiladi va
 
 - Bosh menyu: 📱 Ilovalar, 🌐 Saytlar, 🎬 Videolar, 👤 Men haqimda, 📩 Aloqa
 - Har bir kontent: sarlavha, tavsif, rasm/video/fayl va "🔗 Ochish" tugmasi
+- Ilovalar bo'limida .apk faylini to'g'ridan-to'g'ri yuklash va foydalanuvchiga Telegram fayli sifatida berish
 - Admin kabineti (`/admin`):
   - ➕ Yangi qo'shish (bo'lim → nom → tavsif → media → havola)
   - 📋 Kontentlar ro'yxati va o'chirish
@@ -96,8 +97,8 @@ docker run -d --restart unless-stopped -e BOT_TOKEN=... -e ADMIN_IDS=... -e DATA
 1. Botga `/admin` yuboring.
 2. **➕ Yangi qo'shish** → bo'limni tanlang (Ilovalar / Saytlar / Videolar).
 3. Nomini, tavsifini yozing.
-4. Rasm, video yoki fayl yuboring (yoki ⏭ o'tkazib yuboring).
-5. Havola yuboring (`https://...`) yoki o'tkazib yuboring.
+4. Ilovalar bo'limida haqiqiy `.apk` faylini yuboring — bot uni havolasiz saqlaydi va foydalanuvchilarga yuklab olish uchun beradi. Boshqa bo'limlarda rasm, video yoki fayl yuboring.
+5. APK yuborilmasa, havola yuboring (`https://...`) yoki o'tkazib yuboring.
 
 Bot kontentni saqlaydi va darhol ko'rinishini sizga yuboradi. Bekor qilish uchun `/cancel`.
 
