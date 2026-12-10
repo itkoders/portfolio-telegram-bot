@@ -15,6 +15,8 @@ Python 3.9+ va `psycopg` (PostgreSQL uchun). Lokal sinovda SQLite ishlatiladi va
   - 📋 Kontentlar ro'yxati va o'chirish
   - 📣 Hammaga xabar yuborish
   - 📊 Statistika
+  - 📋 Kontentlarni bo'limlar bo'yicha ko'rish (ilova, sayt, video va rasm/fayl media)
+  - 🗑 O'chirishdan oldin tasdiqlash oynasi
 - Super Admin uchun 🔒 Majburiy obuna: Telegram kanallarini qo'shish/o'chirish va a'zolikni tekshirish
 - 📩 Aloqa: foydalanuvchi yozgan xabar adminlarga forward qilinadi
 
@@ -126,6 +128,6 @@ IDEAS.md         — keyingi rejalar va g'oyalar
 
 ## Eslatmalar
 
-- Kontentni o'chirish tasdiqlanmaydi — ehtiyot bo'ling.
+- Kontent o'chirilganda u bot katalogidan va ma'lumotlar bazasidan olib tashlanadi. Telegram serveridagi asl media faylni Bot API orqali butunlay o'chirib bo'lmaydi.
 - Ma'lumotlar Render PostgreSQL'da saqlanadi. Muntazam zaxira (backup) oling: Render Dashboard → baza → **Backups**.
 - Bot long polling bilan ishlaydi, shuning uchun domen yoki HTTPS sozlash shart emas.
