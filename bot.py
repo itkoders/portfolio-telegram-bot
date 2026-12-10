@@ -27,6 +27,12 @@ BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 ADMIN_IDS = {
     int(x) for x in os.environ.get("ADMIN_IDS", "").split(",") if x.strip().isdigit()
 }
+_configured_super_admins = {
+    int(x) for x in os.environ.get("SUPER_ADMIN_IDS", "").split(",") if x.strip().isdigit()
+}
+# Eski sozlamalarda SUPER_ADMIN_IDS bo'lmasa, mavjud adminlar super admin bo'lib qoladi.
+SUPER_ADMIN_IDS = _configured_super_admins or set(ADMIN_IDS)
+ADMIN_IDS.update(SUPER_ADMIN_IDS)
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 DB_PATH = os.environ.get("DB_PATH", "bot.db")
 USE_PG = DATABASE_URL.startswith(("postgres://", "postgresql://"))
@@ -184,6 +190,12 @@ SQLITE_SCHEMA = [
         step TEXT,
         data TEXT
     )""",
+    """CREATE TABLE IF NOT EXISTS required_channels (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        channel_id TEXT NOT NULL UNIQUE,
+        title TEXT NOT NULL,
+        invite_link TEXT NOT NULL
+    )""",
 ]
 
 
@@ -257,6 +269,24 @@ def stats():
     return users, items
 
 
+def list_required_channels():
+    with db() as con:
+        return con.execute("SELECT * FROM required_channels ORDER BY id").fetchall()
+
+
+def add_required_channel(channel_id, title, invite_link):
+    with db() as con:
+        con.execute(
+            "INSERT INTO required_channels (channel_id, title, invite_link) VALUES (?, ?, ?)",
+            (channel_id, title, invite_link),
+        )
+
+
+def delete_required_channel(channel_row_id):
+    with db() as con:
+        con.execute("DELETE FROM required_channels WHERE id=?", (channel_row_id,))
+
+
 def get_state(uid):
     with db() as con:
         row = con.execute("SELECT step, data FROM fsm WHERE user_id=?", (uid,)).fetchone()
@@ -308,6 +338,44 @@ def welcome_text(user):
     return WELCOME.format(name=esc(user.get("first_name") or "do'st"))
 
 
+def subscription_status(uid):
+    """Barcha majburiy kanallarga a'zolikni tekshiradi."""
+    missing = []
+    for channel in list_required_channels():
+        member = api("getChatMember", chat_id=channel["channel_id"], user_id=uid)
+        if not member:
+            missing.append(channel)
+            continue
+        status = member.get("status")
+        is_member = status in ("creator", "administrator", "member")
+        if status == "restricted":
+            is_member = bool(member.get("is_member"))
+        if not is_member:
+            missing.append(channel)
+    return missing
+
+
+def send_subscription_prompt(chat_id, uid, missing=None, edit_message_id=None):
+    missing = list_required_channels() if missing is None else missing
+    rows = []
+    for channel in missing:
+        rows.append([{"text": "➕ " + channel["title"][:45], "url": channel["invite_link"]}])
+    rows.append([btn("🔄 A'zolikni tekshirish", "sub:check")])
+    markup = {"inline_keyboard": rows}
+    message = (
+        "🔒 <b>Botdan foydalanish uchun quyidagi kanallarga obuna bo'ling.</b>\n\n"
+        "Obuna bo'lgach, «A'zolikni tekshirish» tugmasini bosing."
+    )
+    if edit_message_id:
+        show(chat_id, edit_message_id, message, markup)
+    else:
+        say(chat_id, message, markup)
+
+
+def is_subscription_exempt(uid):
+    return uid in ADMIN_IDS or uid in SUPER_ADMIN_IDS
+
+
 def show_category(chat_id, msg_id, kind):
     items = get_items(kind)
     rows = [[btn(it["title"][:60], f"item:{it['id']}")] for it in items]
@@ -355,16 +423,19 @@ def show_about(chat_id, msg_id):
 
 # ----------------------------------------------------------------- Admin screens
 
-def admin_menu(chat_id, msg_id=None):
-    markup = {
-        "inline_keyboard": [
-            [btn("➕ Yangi qo'shish", "adm:add")],
-            [btn("📋 Kontentlar / o'chirish", "adm:list")],
-            [btn("📣 Hammaga xabar", "adm:bcast")],
-            [btn("📊 Statistika", "adm:stats")],
-            BACK_ROW,
-        ]
-    }
+def admin_menu(chat_id, msg_id=None, uid=None):
+    rows = [
+        [btn("➕ Yangi qo'shish", "adm:add")],
+        [btn("📋 Kontentlar / o'chirish", "adm:list")],
+        [btn("📣 Hammaga xabar", "adm:bcast")],
+        [btn("📊 Statistika", "adm:stats")],
+    ]
+    if msg_id is None:
+        pass
+    # Super admin majburiy obuna kanallarini boshqaradi.
+    rows.append([btn("🔒 Majburiy obuna", "adm:subs")]) if uid in SUPER_ADMIN_IDS else None
+    rows.append(BACK_ROW)
+    markup = {"inline_keyboard": rows}
     show(chat_id, msg_id, "🛠 <b>Admin kabineti</b>", markup)
 
 
@@ -385,6 +456,19 @@ def admin_list(chat_id, msg_id):
         text = "📋 Kontentlar. O'chirish uchun ustiga bosing:"
     else:
         text = "Hozircha kontent yo'q."
+    show(chat_id, msg_id, text, {"inline_keyboard": rows})
+
+
+def admin_subscriptions(chat_id, msg_id=None):
+    if chat_id not in SUPER_ADMIN_IDS:
+        return say(chat_id, "⛔ Bu bo'lim faqat Super Admin uchun.")
+    channels = list_required_channels()
+    rows = [[btn("➕ Kanal qo'shish", "adm:subs:add")]]
+    for channel in channels:
+        rows.append([btn("🗑 " + channel["title"][:42], f"adm:subs:del:{channel['id']}")])
+    rows.append([btn("⬅️ Admin", "adm")])
+    text = "🔒 <b>Majburiy obuna kanallari</b>\n\n"
+    text += "Hozircha kanal qo'shilmagan." if not channels else f"Jami: {len(channels)} ta kanal. O'chirish uchun kanal tugmasini bosing."
     show(chat_id, msg_id, text, {"inline_keyboard": rows})
 
 
@@ -442,7 +526,7 @@ def admin_step(uid, chat_id, msg=None, skip=False):
                     clear_state(uid)
                     say(chat_id, f"✅ APK fayli saqlandi (ID: {item_id}). Foydalanuvchilar uni botdan fayl sifatida yuklab olishi mumkin.")
                     send_item(chat_id, item_id)
-                    return admin_menu(chat_id)
+                    return admin_menu(chat_id, uid=uid)
             else:
                 return say(chat_id, "Rasm, video yoki fayl yuboring, yoki o'tkazib yuboring.", SKIP_MARKUP)
         set_state(uid, "add:link", data)
@@ -465,7 +549,40 @@ def admin_step(uid, chat_id, msg=None, skip=False):
         clear_state(uid)
         say(chat_id, f"✅ Saqlandi (ID: {item_id}). Ko'rinishi:")
         send_item(chat_id, item_id)
-        return admin_menu(chat_id)
+        return admin_menu(chat_id, uid=uid)
+
+    if step == "sub:add:channel":
+        channel_id = text.strip()
+        if not channel_id or len(channel_id) > 100:
+            return say(chat_id, "Kanal username'i (@kanal) yoki ID'sini (-100...) yuboring.", CANCEL_MARKUP)
+        data["channel_id"] = channel_id
+        set_state(uid, "sub:add:link", data)
+        return say(
+            chat_id,
+            "🔗 Kanalga taklif havolasini yuboring. Ochiq kanal uchun «-» yuborsangiz, t.me havolasi avtomatik tuziladi.",
+            CANCEL_MARKUP,
+        )
+
+    if step == "sub:add:link":
+        invite_link = text.strip()
+        if invite_link == "-" and data["channel_id"].startswith("@"):
+            invite_link = "https://t.me/" + data["channel_id"][1:]
+        if not invite_link.startswith(("https://t.me/", "http://t.me/", "https://telegram.me/")):
+            return say(chat_id, "To'g'ri Telegram taklif havolasini yuboring yoki ochiq kanal uchun «-» yozing.", CANCEL_MARKUP)
+        channel = api("getChat", chat_id=data["channel_id"])
+        if not channel:
+            return say(
+                chat_id,
+                "❌ Kanal topilmadi. Botni kanalga administrator qilib qo'shing va @username yoki -100... ID ni qayta tekshiring.",
+                CANCEL_MARKUP,
+            )
+        try:
+            add_required_channel(data["channel_id"], channel.get("title") or data["channel_id"], invite_link)
+        except Exception:
+            log.exception("Majburiy kanalni saqlashda xato")
+            return say(chat_id, "❌ Kanal saqlanmadi. Bu kanal avval qo'shilgan bo'lishi mumkin.", CANCEL_MARKUP)
+        clear_state(uid)
+        return admin_subscriptions(chat_id)
 
     if step == "bcast":
         clear_state(uid)
@@ -496,6 +613,10 @@ def on_message(msg):
 
     if text.startswith("/start"):
         clear_state(uid)
+        if not is_subscription_exempt(uid):
+            missing = subscription_status(uid)
+            if missing:
+                return send_subscription_prompt(chat_id, uid, missing)
         return say(chat_id, welcome_text(user), menu_markup(uid))
     if text == "/cancel":
         clear_state(uid)
@@ -505,12 +626,17 @@ def on_message(msg):
         return admin_menu(chat_id)
 
     step, _ = get_state(uid)
+    if not is_subscription_exempt(uid):
+        missing = subscription_status(uid)
+        if missing:
+            return send_subscription_prompt(chat_id, uid, missing)
+
     if step == "contact":
         clear_state(uid)
         for admin_id in ADMIN_IDS:
             api("forwardMessage", chat_id=admin_id, from_chat_id=chat_id, message_id=msg["message_id"])
         return say(chat_id, "✅ Xabaringiz yuborildi. Tez orada javob beramiz.", {"inline_keyboard": [BACK_ROW]})
-    if is_admin and step and (step.startswith("add:") or step == "bcast"):
+    if is_admin and step and (step.startswith("add:") or step.startswith("sub:add:") or step == "bcast"):
         return admin_step(uid, chat_id, msg)
 
     say(chat_id, "Bosh menyu:", menu_markup(uid))
@@ -527,6 +653,23 @@ def on_callback(cb):
     chat_id, msg_id = msg["chat"]["id"], msg["message_id"]
     data = cb.get("data", "")
     is_admin = uid in ADMIN_IDS
+
+    if data == "sub:check":
+        if is_subscription_exempt(uid):
+            show(chat_id, msg_id, welcome_text(cb["from"]), menu_markup(uid))
+            return
+        missing = subscription_status(uid)
+        if missing:
+            send_subscription_prompt(chat_id, uid, missing, edit_message_id=msg_id)
+        else:
+            show(chat_id, msg_id, welcome_text(cb["from"]), menu_markup(uid))
+        return
+
+    if not is_subscription_exempt(uid):
+        missing = subscription_status(uid)
+        if missing:
+            send_subscription_prompt(chat_id, uid, missing, edit_message_id=msg_id)
+            return
 
     if data == "menu":
         clear_state(uid)
@@ -554,7 +697,7 @@ def on_callback(cb):
 def admin_callback(uid, chat_id, msg_id, data):
     if data == "adm":
         clear_state(uid)
-        return admin_menu(chat_id, msg_id)
+        return admin_menu(chat_id, msg_id, uid=uid)
     if data == "adm:add":
         clear_state(uid)
         return admin_add_kind(chat_id, msg_id)
@@ -579,6 +722,17 @@ def admin_callback(uid, chat_id, msg_id, data):
         return say(chat_id, "📣 Hammaga yuboriladigan matnni yozing:", CANCEL_MARKUP)
     if data == "adm:stats":
         return admin_stats(chat_id, msg_id)
+    if data == "adm:subs" and uid in SUPER_ADMIN_IDS:
+        return admin_subscriptions(chat_id, msg_id)
+    if data == "adm:subs:add" and uid in SUPER_ADMIN_IDS:
+        set_state(uid, "sub:add:channel")
+        return say(chat_id, "➕ Kanal username'i (@kanal) yoki ID'sini (-100...) yuboring. Bot kanal administratori bo'lishi shart.", CANCEL_MARKUP)
+    if data.startswith("adm:subs:del:") and uid in SUPER_ADMIN_IDS:
+        try:
+            delete_required_channel(int(data.rsplit(":", 1)[1]))
+        except (ValueError, TypeError):
+            return say(chat_id, "Kanal ID'si noto'g'ri.")
+        return admin_subscriptions(chat_id, msg_id)
 
 
 # ---------------------------------------------------------------------- Main
