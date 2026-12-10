@@ -26,3 +26,10 @@ CREATE TABLE IF NOT EXISTS fsm (
     step     TEXT,
     data     TEXT
 );
+
+CREATE TABLE IF NOT EXISTS required_channels (
+    id          BIGSERIAL PRIMARY KEY,
+    channel_id  TEXT NOT NULL UNIQUE,
+    title       TEXT NOT NULL,
+    invite_link TEXT NOT NULL
+);
