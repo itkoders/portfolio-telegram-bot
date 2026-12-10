@@ -709,7 +709,7 @@ def admin_callback(uid, chat_id, msg_id, data):
         return admin_step(uid, chat_id, {}, skip=True)
     if data == "adm:cancel":
         clear_state(uid)
-        return admin_menu(chat_id)
+        return admin_menu(chat_id, uid=uid)
     if data == "adm:list":
         return admin_list(chat_id, msg_id)
     if data.startswith("adm:del:"):
@@ -730,7 +730,7 @@ def admin_callback(uid, chat_id, msg_id, data):
             delete_required_channel(int(data.rsplit(":", 1)[1]))
         except (ValueError, TypeError):
             return say(chat_id, "Kanal ID'si noto'g'ri.")
-        return admin_subscriptions(chat_id, msg_id)
+        return admin_subscriptions(chat_id, msg_id, uid=uid)
 
 
 # ---------------------------------------------------------------------- Main
