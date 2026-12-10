@@ -266,6 +266,13 @@ def delete_item(item_id):
     with db() as con:
         con.execute("DELETE FROM items WHERE id=?", (item_id,))
 
+def update_item(item_id, title, description, link, media_type, file_id):
+    with db() as con:
+        con.execute(
+            "UPDATE items SET title=?, description=?, link=?, media_type=?, file_id=? WHERE id=?",
+            (title, description, link, media_type, file_id, item_id),
+        )
+
 
 def all_user_ids():
     with db() as con:
@@ -484,7 +491,10 @@ def admin_list_kind(chat_id, msg_id, kind):
         media_label = labels.get(it["media_type"], "🔗 Havola")
         kind_label = KINDS.get(it["kind"], it["kind"])
         title = (it["title"] or "Nomsiz")[:30]
-        rows.append([btn(f"🗑 #{it['id']} · {title} · {media_label}", f"adm:del:confirm:{it['id']}")])
+        rows.append([
+            btn(f"✏️ #{it['id']} · {title}", f"adm:edit:{it['id']}"),
+            btn("🗑", f"adm:del:confirm:{it['id']}"),
+        ])
     rows.append([btn("⬅️ Bo'limlar", "adm:list")])
     rows.append([btn("⬅️ Admin", "adm")])
     media_headings = {"media:photo": "Rasmlar", "media:video": "Videofayllar", "media:document": "Boshqa fayllar / APK"}
@@ -492,6 +502,28 @@ def admin_list_kind(chat_id, msg_id, kind):
     body = f"📋 <b>{heading}</b>\\n\\nO'chirish uchun kontentni tanlang.\\n"
     body += "Ro'yxatda oxirgi 100 ta element ko'rsatiladi." if items else "Bu bo'limda kontent yo'q."
     show(chat_id, msg_id, body, {"inline_keyboard": rows})
+
+
+def admin_edit_start(uid, chat_id, item_id):
+    item = get_item(item_id)
+    if not item:
+        return say(chat_id, "Bu kontent topilmadi yoki avval o'chirilgan.")
+    data = {
+        "item_id": item_id,
+        "kind": item["kind"],
+        "title": item["title"] or "",
+        "description": item["description"] or "",
+        "link": item["link"] or "",
+        "media_type": item["media_type"],
+        "file_id": item["file_id"],
+    }
+    set_state(uid, "edit:title", data)
+    return say(
+        chat_id,
+        f"✏️ <b>{esc(item['title'])}</b> ni tahrirlash.\n\n"
+        "Yangi nom yuboring. O'zgartirmaslik uchun /skip yozing.",
+        CANCEL_MARKUP,
+    )
 
 
 def admin_confirm_delete(chat_id, msg_id, item_id):
@@ -540,6 +572,72 @@ def admin_step(uid, chat_id, msg=None, skip=False):
     msg = msg or {}
     text = (msg.get("text") or "").strip()
     skipped = skip or text == "/skip"
+
+    if step == "edit:title":
+        if text and text != "/skip":
+            data["title"] = text[:150]
+        set_state(uid, "edit:desc", data)
+        return say(
+            chat_id,
+            "📝 Yangi tavsif yuboring. /skip — o'zgarishsiz qoldirish, /remove — tavsifni tozalash.",
+            CANCEL_MARKUP,
+        )
+
+    if step == "edit:desc":
+        if text == "/remove":
+            data["description"] = ""
+        elif text and text != "/skip":
+            data["description"] = text[:700]
+        set_state(uid, "edit:media", data)
+        return say(
+            chat_id,
+            "🖼 Yangi rasm, 🎬 video yoki 📎 fayl yuboring. /skip — eskisini saqlash, /remove — mediani olib tashlash.",
+            CANCEL_MARKUP,
+        )
+
+    if step == "edit:media":
+        if text == "/remove":
+            data["media_type"] = None
+            data["file_id"] = None
+        elif not skipped:
+            if msg.get("photo"):
+                data.update(media_type="photo", file_id=msg["photo"][-1]["file_id"])
+            elif msg.get("video"):
+                data.update(media_type="video", file_id=msg["video"]["file_id"])
+            elif msg.get("document"):
+                document = msg["document"]
+                file_name = (document.get("file_name") or "").strip()
+                if data.get("kind") == "app" and file_name and not file_name.lower().endswith(".apk"):
+                    return say(chat_id, "Ilovalar bo'limi uchun .apk fayl yuboring yoki /skip yozing.", CANCEL_MARKUP)
+                data.update(media_type="document", file_id=document["file_id"])
+            else:
+                return say(chat_id, "Rasm, video yoki fayl yuboring; eskisini saqlash uchun /skip yozing.", CANCEL_MARKUP)
+        set_state(uid, "edit:link", data)
+        return say(
+            chat_id,
+            "🔗 Yangi havola yuboring. /skip — eskisini saqlash, /remove — havolani olib tashlash.",
+            CANCEL_MARKUP,
+        )
+
+    if step == "edit:link":
+        if text == "/remove":
+            data["link"] = ""
+        elif not skipped:
+            if not text.lower().startswith(("http://", "https://")):
+                return say(chat_id, "Havola https:// bilan boshlanishi kerak. /skip yoki /remove ham mumkin.", CANCEL_MARKUP)
+            data["link"] = text[:1000]
+        update_item(
+            data["item_id"],
+            data["title"],
+            data.get("description") or None,
+            data.get("link") or None,
+            data.get("media_type"),
+            data.get("file_id"),
+        )
+        clear_state(uid)
+        say(chat_id, f"✅ #{data['item_id']} kontent yangilandi.")
+        send_item(chat_id, data["item_id"])
+        return admin_menu(chat_id, uid=uid)
 
     if step == "add:title":
         if not text:
@@ -787,6 +885,9 @@ def admin_callback(uid, chat_id, msg_id, data):
         return admin_list_kind(chat_id, msg_id, "media:" + data.split(":")[3])
     if data.startswith("adm:list:"):
         return admin_list_kind(chat_id, msg_id, data.split(":")[2])
+    if data.startswith("adm:edit:"):
+        item_id = int(data.rsplit(":", 1)[1])
+        return admin_edit_start(uid, chat_id, item_id)
     if data.startswith("adm:del:confirm:"):
         return admin_confirm_delete(chat_id, msg_id, int(data.rsplit(":", 1)[1]))
     if data.startswith("adm:del:yes:"):
