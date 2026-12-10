@@ -1,0 +1,30 @@
+# Render Blueprint: bot (Background Worker) + PostgreSQL bazasi bir bosishda.
+# Ishlatish: Render Dashboard -> New -> Blueprint -> shu repo ni tanlang.
+# Keyin BOT_TOKEN va ADMIN_IDS ni Dashboard'da kiriting (sync: false bo'lganlari).
+
+services:
+  - type: worker            # long polling uchun: portsiz, doimiy ishlaydi
+    name: portfolio-bot
+    runtime: python
+    plan: starter           # Background Worker bepul rejada yo'q
+    region: frankfurt       # xohlasangiz o'zgartiring
+    buildCommand: pip install -r requirements.txt
+    startCommand: python bot.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: BOT_TOKEN
+        sync: false          # Dashboard'da kiritiladi
+      - key: ADMIN_IDS
+        sync: false          # masalan: 123456789
+      - key: DATABASE_URL
+        fromDatabase:
+          name: portfolio-db
+          property: connectionString
+
+databases:
+  - name: portfolio-db
+    databaseName: portfolio
+    user: portfolio
+    plan: free               # bepul baza 30 kundan keyin o'chadi; doimiy ish uchun basic-256mb ga o'tkazing
+    region: frankfurt       # servis bilan bir xil region bo'lsin

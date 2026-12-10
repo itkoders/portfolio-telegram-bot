@@ -3,7 +3,7 @@
 Ilovalaringiz, saytlaringiz va videolaringizni Telegram botda tugmalar orqali ko'rsatadigan bot.
 Admin kabineti orqali yangi kontentni bot ichidan qo'shasiz: nom, tavsif, rasm/video va havola.
 
-Faqat Python 3.9+ standart kutubxonasi ishlatiladi — `pip install` kerak emas.
+Python 3.9+ va `psycopg` (PostgreSQL uchun). Lokal sinovda SQLite ishlatiladi va hech narsa o'rnatish shart emas.
 
 ## Imkoniyatlar
 
@@ -21,55 +21,71 @@ Faqat Python 3.9+ standart kutubxonasi ishlatiladi — `pip install` kerak emas.
 1. Telegram'da [@BotFather](https://t.me/BotFather) ga `/newbot` yuboring va token oling.
 2. O'zingizning Telegram ID'ingizni [@userinfobot](https://t.me/userinfobot) orqali biling.
 
-## 2. Sozlash
+## 2. Render'ga joylash (asosiy usul)
+
+Repo GitHub'da: `itkoders/portfolio-telegram-bot`.
+
+**Variant A — Blueprint (tavsiya etiladi):** `render.yaml` bot servisini ham, PostgreSQL bazasini ham bir vaqtda yaratadi.
+
+1. Render Dashboard → **New** → **Blueprint** → GitHub reponi tanlang.
+2. Render `portfolio-bot` (Background Worker) va `portfolio-db` (PostgreSQL) ni ko'rsatadi → **Apply**.
+3. `portfolio-bot` → **Environment** bo'limida qiymatlarni kiriting:
+   - `BOT_TOKEN` — BotFather tokeni
+   - `ADMIN_IDS` — sizning ID'ingiz, masalan `123456789`
+   - `DATABASE_URL` — avtomatik bog'langan, o'zgartirmang
+4. Deploy tugagach loglarda `@... ishga tushdi` va `Ma'lumot bazasi tayyor (PostgreSQL)` yozuvlari chiqishi kerak.
+
+**Variant B — qo'lda:**
+
+1. **New** → **PostgreSQL** → nom: `portfolio-db` → yarating. Ichki **Internal Database URL** ni nusxalang.
+2. **New** → **Background Worker** → GitHub reponi ulang.
+   - Runtime: **Python 3**
+   - Build Command: `pip install -r requirements.txt`
+   - Start Command: `python bot.py`
+3. Environment: `BOT_TOKEN`, `ADMIN_IDS`, `DATABASE_URL` (ichki URL) va `PYTHON_VERSION=3.12.8`.
+
+### Start buyruqlari (Render uchun)
+
+| Maydon | Qiymat |
+|---|---|
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `python bot.py` |
+
+### Muhim eslatmalar
+
+- **Faqat bitta instance** bo'lsin. Ikkita nusxa bir vaqtda ishlasa, Telegram `409 Conflict` xatosini beradi.
+- **Background Worker** Render'da bepul rejada yo'q (`starter` plan kerak). Bot doimiy ishlashi uchun shu kerak.
+- **Bepul PostgreSQL** 30 kundan keyin o'chadi. Doimiy ishlash uchun `render.yaml` dagi `plan: free` ni `basic-256mb` ga o'zgartiring yoki Dashboard'da tarifni oshiring.
+- Bot ishga tushganda jadvallarni o'zi yaratadi (`schema.sql`, `IF NOT EXISTS`), qo'lda yaratish shart emas.
+
+## 3. Lokal ishga tushirish
 
 ```bash
-cp .env.example .env
-# .env ichida BOT_TOKEN va ADMIN_IDS ni to'ldiring
+cp .env.example .env        # BOT_TOKEN va ADMIN_IDS ni to'ldiring
+pip install -r requirements.txt   # faqat PostgreSQL bilan sinash uchun kerak
 export $(grep -v '^#' .env | xargs)
 python3 bot.py
 ```
+
+`DATABASE_URL` bo'sh qolsa, bot lokal `bot.db` (SQLite) faylidan foydalanadi.
 
 Muhit o'zgaruvchilari:
 
 | O'zgaruvchi | Vazifasi |
 |---|---|
-| `BOT_TOKEN` | BotFather bergan token (majburiy) |
+| `BOT_TOKEN` | BotFather tokeni (majburiy) |
 | `ADMIN_IDS` | Admin Telegram ID'lari, vergul bilan: `123,456` |
-| `DB_PATH` | SQLite fayl yo'li (standart: `bot.db`) |
+| `DATABASE_URL` | PostgreSQL ulanish manzili (Render'da avtomatik). Bo'sh bo'lsa SQLite ishlaydi |
+| `DB_PATH` | SQLite fayl yo'li (standart: `bot.db`), faqat SQLite rejimida |
 
-## 3. Serverga joylash
-
-**Variant A — Docker:**
+## 4. Docker (ixtiyoriy)
 
 ```bash
 docker build -t portfolio-bot .
-docker run -d --restart unless-stopped \
-  -e BOT_TOKEN=... -e ADMIN_IDS=... \
-  -v portfolio-data:/data portfolio-bot
+docker run -d --restart unless-stopped -e BOT_TOKEN=... -e ADMIN_IDS=... -e DATABASE_URL=... portfolio-bot
 ```
 
-**Variant B — VPS + systemd:** `bot.py` va `.env` ni serverga qo'ying, so'ng
-`/etc/systemd/system/portfolio-bot.service` yarating:
-
-```ini
-[Unit]
-Description=Portfolio Telegram bot
-After=network-online.target
-
-[Service]
-WorkingDirectory=/opt/portfolio-bot
-EnvironmentFile=/opt/portfolio-bot/.env
-ExecStart=/usr/bin/python3 bot.py
-Restart=always
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Keyin: `systemctl enable --now portfolio-bot`.
-
-## 4. Kontent qo'shish (admin)
+## 5. Kontent qo'shish (admin)
 
 1. Botga `/admin` yuboring.
 2. **➕ Yangi qo'shish** → bo'limni tanlang (Ilovalar / Saytlar / Videolar).
@@ -77,21 +93,22 @@ Keyin: `systemctl enable --now portfolio-bot`.
 4. Rasm, video yoki fayl yuboring (yoki ⏭ o'tkazib yuboring).
 5. Havola yuboring (`https://...`) yoki o'tkazib yuboring.
 
-Bot kontentni saqlaydi va darhol ko'rinishini sizga yuboradi.
-
-Bekor qilish uchun istalgan vaqtda `/cancel` yozing.
+Bot kontentni saqlaydi va darhol ko'rinishini sizga yuboradi. Bekor qilish uchun `/cancel`.
 
 ## Loyiha tuzilishi
 
 ```
-bot.py          — bot kodi (hammasi bitta faylda)
-.env.example    — sozlamalar namunasi
-Dockerfile      — Docker uchun
-IDEAS.md        — keyingi rejalar va g'oyalar
+bot.py           — bot kodi (hammasi bitta faylda)
+schema.sql       — PostgreSQL jadvallari
+requirements.txt — psycopg (PostgreSQL drayveri)
+render.yaml      — Render Blueprint (worker + baza)
+Dockerfile       — Docker uchun
+.env.example     — sozlamalar namunasi
+IDEAS.md         — keyingi rejalar va g'oyalar
 ```
 
 ## Eslatmalar
 
-- Ma'lumotlar `bot.db` (SQLite) faylida saqlanadi. Zaxira nusxasini muntazam oling.
 - Kontentni o'chirish tasdiqlanmaydi — ehtiyot bo'ling.
-- Bot long polling bilan ishlaydi, ya'ni alohida domen yoki HTTPS sertifikat shart emas.
+- Ma'lumotlar Render PostgreSQL'da saqlanadi. Muntazam zaxira (backup) oling: Render Dashboard → baza → **Backups**.
+- Bot long polling bilan ishlaydi, shuning uchun domen yoki HTTPS sozlash shart emas.

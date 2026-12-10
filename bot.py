@@ -4,7 +4,9 @@
 Foydalanuvchilar: ilovalar, saytlar va videolarni tugmalar orqali ko'radi.
 Admin: /admin orqali yangi kontent qo'shadi, o'chiradi, hammaga xabar yuboradi.
 
-Faqat standart kutubxona kerak — pip install shart emas.
+Ma'lumot bazasi:
+- DATABASE_URL berilgan bo'lsa — PostgreSQL (Render uchun), psycopg kerak.
+- Aks holda — SQLite (DB_PATH fayli), lokal sinov uchun.
 """
 
 import html
@@ -17,12 +19,16 @@ import time
 import urllib.error
 import urllib.request
 from contextlib import contextmanager
+from pathlib import Path
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 ADMIN_IDS = {
     int(x) for x in os.environ.get("ADMIN_IDS", "").split(",") if x.strip().isdigit()
 }
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 DB_PATH = os.environ.get("DB_PATH", "bot.db")
+USE_PG = DATABASE_URL.startswith(("postgres://", "postgresql://"))
+BASE_DIR = Path(__file__).resolve().parent
 
 # "Men haqimda" matnini shu yerda o'zgartiring
 ABOUT_TEXT = (
@@ -120,44 +126,77 @@ def show(chat_id, msg_id, text, markup):
 
 # ------------------------------------------------------------------- Database
 
+class _Conn:
+    """SQLite va PostgreSQL uchun bir xil interfeys.
+
+    Kodda placeholder sifatida '?' ishlatiladi; PostgreSQL'da u '%s' ga almashtiriladi.
+    """
+
+    def __init__(self, con, pg):
+        self.con = con
+        self.pg = pg
+
+    def execute(self, sql, params=()):
+        if self.pg:
+            sql = sql.replace("?", "%s")
+        return self.con.execute(sql, params)
+
+
 @contextmanager
 def db():
-    con = sqlite3.connect(DB_PATH)
-    con.row_factory = sqlite3.Row
+    if USE_PG:
+        import psycopg
+        from psycopg.rows import dict_row
+
+        raw = psycopg.connect(DATABASE_URL, row_factory=dict_row)
+    else:
+        raw = sqlite3.connect(DB_PATH)
+        raw.row_factory = sqlite3.Row
+    con = _Conn(raw, USE_PG)
     try:
         yield con
-        con.commit()
+        raw.commit()
     finally:
-        con.close()
+        raw.close()
+
+
+SQLITE_SCHEMA = [
+    """CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY,
+        first_name TEXT,
+        username TEXT,
+        joined_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )""",
+    """CREATE TABLE IF NOT EXISTS items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT,
+        link TEXT,
+        media_type TEXT,
+        file_id TEXT,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )""",
+    """CREATE TABLE IF NOT EXISTS fsm (
+        user_id INTEGER PRIMARY KEY,
+        step TEXT,
+        data TEXT
+    )""",
+]
+
+
+def pg_schema_statements():
+    """PostgreSQL sxemasi schema.sql fayldan o'qiladi (Render Shell'da ham ishlatish mumkin)."""
+    text = (BASE_DIR / "schema.sql").read_text(encoding="utf-8")
+    return [s.strip() for s in text.split(";") if s.strip()]
 
 
 def init_db():
+    statements = pg_schema_statements() if USE_PG else SQLITE_SCHEMA
     with db() as con:
-        con.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY,
-                first_name TEXT,
-                username TEXT,
-                joined_at TEXT DEFAULT CURRENT_TIMESTAMP
-            );
-            CREATE TABLE IF NOT EXISTS items (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                kind TEXT NOT NULL,
-                title TEXT NOT NULL,
-                description TEXT,
-                link TEXT,
-                media_type TEXT,
-                file_id TEXT,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP
-            );
-            CREATE TABLE IF NOT EXISTS fsm (
-                user_id INTEGER PRIMARY KEY,
-                step TEXT,
-                data TEXT
-            );
-            """
-        )
+        for stmt in statements:
+            con.execute(stmt)
+    log.info("Ma'lumot bazasi tayyor (%s)", "PostgreSQL" if USE_PG else "SQLite")
 
 
 def save_user(user):
@@ -191,12 +230,12 @@ def get_item(item_id):
 
 def add_item(kind, title, description, link, media_type, file_id):
     with db() as con:
-        cur = con.execute(
+        row = con.execute(
             "INSERT INTO items (kind, title, description, link, media_type, file_id) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
+            "VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
             (kind, title, description, link, media_type, file_id),
-        )
-        return cur.lastrowid
+        ).fetchone()
+        return row["id"]
 
 
 def delete_item(item_id):
@@ -211,8 +250,8 @@ def all_user_ids():
 
 def stats():
     with db() as con:
-        users = con.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        items = con.execute("SELECT COUNT(*) FROM items").fetchone()[0]
+        users = con.execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"]
+        items = con.execute("SELECT COUNT(*) AS n FROM items").fetchone()["n"]
     return users, items
 
 

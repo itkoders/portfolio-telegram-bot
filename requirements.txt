@@ -1,0 +1,2 @@
+# PostgreSQL (Render) uchun. Lokal SQLite rejimida kerak emas.
+psycopg[binary]>=3.1,<4

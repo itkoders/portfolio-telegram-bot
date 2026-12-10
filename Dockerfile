@@ -1,9 +1,8 @@
 FROM python:3.12-slim
 
 WORKDIR /app
-COPY bot.py .
+COPY requirements.txt schema.sql bot.py ./
+RUN pip install --no-cache-dir -r requirements.txt
 
-ENV DB_PATH=/data/bot.db
-VOLUME ["/data"]
-
-CMD ["python", "-u", "bot.py"]
+ENV PYTHONUNBUFFERED=1
+CMD ["python", "bot.py"]
