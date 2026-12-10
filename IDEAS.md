@@ -27,6 +27,7 @@ Bu fayl botning yo'l xaritasi. Har bir bandni bajarganingizda `[x]` qilib belgil
 
 - [x] O'chirishni tasdiqlash ("Ha, o'chir / Yo'q")
 - [x] Kontentlarni bo'limlar bo'yicha alohida ko'rish va o'chirish (ilova, sayt, video)
+- [x] Rasm, video va APK/boshqa fayllarni media turi bo'yicha alohida ko'rish va o'chirish
 - [ ] Kontentni yashirish (draft/published) — tayyor bo'lmaganini ko'rsatmaslik uchun
 - [ ] Foydalanuvchi xabarlariga bevosita javob berish (reply) — hozir faqat forward
 - [ ] Statistika kengaytirilsin: eng ko'p ochilgan kontent, kunlik foydalanuvchilar
