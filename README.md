@@ -12,12 +12,14 @@ Python 3.9+ va `psycopg` (PostgreSQL uchun). Lokal sinovda SQLite ishlatiladi va
 - Ilovalar bo'limida .apk faylini to'g'ridan-to'g'ri yuklash va foydalanuvchiga Telegram fayli sifatida berish
 - Admin kabineti (`/admin`):
   - ➕ Yangi qo'shish (bo'lim → nom → tavsif → media → havola)
-  - 📋 Kontentlar ro'yxati va o'chirish
+  - 📋 Kontentlar ro'yxati, tahrirlash va tasdiqlab o'chirish
   - 📣 Hammaga xabar yuborish
   - 📊 Statistika
   - 📋 Kontentlarni bo'limlar bo'yicha ko'rish (ilova, sayt, video)
   - 🖼 Rasmlar, 🎬 videofayllar va 📎 APK/boshqa fayllar uchun alohida ro'yxatlar
   - 🗑 O'chirishdan oldin tasdiqlash oynasi
+  - ✏️ Kontentni tahrirlash: nom, tavsif, rasm/video/APK/fayl va havola
+  - `/skip` — eski qiymatni saqlash; `/remove` — tavsif, media yoki havolani olib tashlash
 - Super Admin uchun 🔒 Majburiy obuna: Telegram kanallarini qo'shish/o'chirish va a'zolikni tekshirish
 - 📩 Aloqa: foydalanuvchi yozgan xabar adminlarga forward qilinadi
 
