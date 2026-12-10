@@ -803,7 +803,7 @@ def on_message(msg):
         for admin_id in ADMIN_IDS:
             api("forwardMessage", chat_id=admin_id, from_chat_id=chat_id, message_id=msg["message_id"])
         return say(chat_id, "✅ Xabaringiz yuborildi. Tez orada javob beramiz.", {"inline_keyboard": [BACK_ROW]})
-    if is_admin and step and (step.startswith("add:") or step.startswith("sub:add:") or step == "bcast"):
+    if is_admin and step and (step.startswith("add:") or step.startswith("edit:") or step.startswith("sub:add:") or step == "bcast"):
         return admin_step(uid, chat_id, msg)
 
     say(chat_id, "Bosh menyu:", menu_markup(uid))
