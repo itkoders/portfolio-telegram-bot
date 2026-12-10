@@ -230,12 +230,17 @@ def get_items(kind):
         ).fetchall()
 
 
-def get_all_items(limit=100, kind=None):
+def get_all_items(limit=100, kind=None, media_type=None):
     with db() as con:
         if kind in KINDS:
             return con.execute(
                 "SELECT * FROM items WHERE kind=? ORDER BY id DESC LIMIT ?",
                 (kind, limit),
+            ).fetchall()
+        if media_type:
+            return con.execute(
+                "SELECT * FROM items WHERE media_type=? ORDER BY id DESC LIMIT ?",
+                (media_type, limit),
             ).fetchall()
         return con.execute(
             "SELECT * FROM items ORDER BY id DESC LIMIT ?", (limit,)
@@ -453,6 +458,9 @@ def admin_list(chat_id, msg_id):
     for kind, label in KINDS.items():
         count = len(get_all_items(limit=500, kind=kind))
         rows.append([btn(f"{label} · {count} ta", f"adm:list:{kind}")])
+    rows.append([btn("🖼 Rasmlar", "adm:list:media:photo")])
+    rows.append([btn("🎬 Videofayllar", "adm:list:media:video")])
+    rows.append([btn("📎 Boshqa fayllar / APK", "adm:list:media:document")])
     rows.append([btn("🗂 Barcha kontentlar", "adm:list:all")])
     rows.append([btn("⬅️ Admin", "adm")])
     show(
@@ -464,7 +472,12 @@ def admin_list(chat_id, msg_id):
 
 
 def admin_list_kind(chat_id, msg_id, kind):
-    items = get_all_items(limit=100) if kind == "all" else get_all_items(limit=100, kind=kind)
+    if kind == "all":
+        items = get_all_items(limit=100)
+    elif kind.startswith("media:"):
+        items = get_all_items(limit=100, media_type=kind.split(":", 1)[1])
+    else:
+        items = get_all_items(limit=100, kind=kind)
     labels = {"photo": "🖼 Rasm", "video": "🎬 Video", "document": "📎 Fayl"}
     rows = []
     for it in items:
@@ -474,7 +487,8 @@ def admin_list_kind(chat_id, msg_id, kind):
         rows.append([btn(f"🗑 #{it['id']} · {title} · {media_label}", f"adm:del:confirm:{it['id']}")])
     rows.append([btn("⬅️ Bo'limlar", "adm:list")])
     rows.append([btn("⬅️ Admin", "adm")])
-    heading = "Barcha kontentlar" if kind == "all" else KINDS.get(kind, "Kontentlar")
+    media_headings = {"media:photo": "Rasmlar", "media:video": "Videofayllar", "media:document": "Boshqa fayllar / APK"}
+    heading = "Barcha kontentlar" if kind == "all" else media_headings.get(kind, KINDS.get(kind, "Kontentlar"))
     body = f"📋 <b>{heading}</b>\\n\\nO'chirish uchun kontentni tanlang.\\n"
     body += "Ro'yxatda oxirgi 100 ta element ko'rsatiladi." if items else "Bu bo'limda kontent yo'q."
     show(chat_id, msg_id, body, {"inline_keyboard": rows})
@@ -769,6 +783,8 @@ def admin_callback(uid, chat_id, msg_id, data):
         return admin_menu(chat_id, uid=uid)
     if data == "adm:list":
         return admin_list(chat_id, msg_id)
+    if data.startswith("adm:list:media:"):
+        return admin_list_kind(chat_id, msg_id, "media:" + data.split(":")[3])
     if data.startswith("adm:list:"):
         return admin_list_kind(chat_id, msg_id, data.split(":")[2])
     if data.startswith("adm:del:confirm:"):
