@@ -430,8 +430,6 @@ def admin_menu(chat_id, msg_id=None, uid=None):
         [btn("📣 Hammaga xabar", "adm:bcast")],
         [btn("📊 Statistika", "adm:stats")],
     ]
-    if msg_id is None:
-        pass
     # Super admin majburiy obuna kanallarini boshqaradi.
     rows.append([btn("🔒 Majburiy obuna", "adm:subs")]) if uid in SUPER_ADMIN_IDS else None
     rows.append(BACK_ROW)
@@ -459,8 +457,8 @@ def admin_list(chat_id, msg_id):
     show(chat_id, msg_id, text, {"inline_keyboard": rows})
 
 
-def admin_subscriptions(chat_id, msg_id=None):
-    if chat_id not in SUPER_ADMIN_IDS:
+def admin_subscriptions(chat_id, msg_id=None, uid=None):
+    if uid not in SUPER_ADMIN_IDS:
         return say(chat_id, "⛔ Bu bo'lim faqat Super Admin uchun.")
     channels = list_required_channels()
     rows = [[btn("➕ Kanal qo'shish", "adm:subs:add")]]
@@ -582,7 +580,7 @@ def admin_step(uid, chat_id, msg=None, skip=False):
             log.exception("Majburiy kanalni saqlashda xato")
             return say(chat_id, "❌ Kanal saqlanmadi. Bu kanal avval qo'shilgan bo'lishi mumkin.", CANCEL_MARKUP)
         clear_state(uid)
-        return admin_subscriptions(chat_id)
+        return admin_subscriptions(chat_id, uid=uid)
 
     if step == "bcast":
         clear_state(uid)
@@ -598,7 +596,7 @@ def admin_step(uid, chat_id, msg=None, skip=False):
 
     # kutilmagan holat — holatni tozalab, menyuga qaytaramiz
     clear_state(uid)
-    admin_menu(chat_id)
+    admin_menu(chat_id, uid=uid)
 
 
 # ---------------------------------------------------------------- Dispatchers
@@ -623,7 +621,7 @@ def on_message(msg):
         return say(chat_id, "❌ Bekor qilindi.", menu_markup(uid))
     if text == "/admin" and is_admin:
         clear_state(uid)
-        return admin_menu(chat_id)
+        return admin_menu(chat_id, uid=uid)
 
     step, _ = get_state(uid)
     if not is_subscription_exempt(uid):
@@ -723,7 +721,7 @@ def admin_callback(uid, chat_id, msg_id, data):
     if data == "adm:stats":
         return admin_stats(chat_id, msg_id)
     if data == "adm:subs" and uid in SUPER_ADMIN_IDS:
-        return admin_subscriptions(chat_id, msg_id)
+        return admin_subscriptions(chat_id, msg_id, uid=uid)
     if data == "adm:subs:add" and uid in SUPER_ADMIN_IDS:
         set_state(uid, "sub:add:channel")
         return say(chat_id, "➕ Kanal username'i (@kanal) yoki ID'sini (-100...) yuboring. Bot kanal administratori bo'lishi shart.", CANCEL_MARKUP)
