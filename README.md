@@ -15,6 +15,7 @@ Python 3.9+ va `psycopg` (PostgreSQL uchun). Lokal sinovda SQLite ishlatiladi va
   - 📋 Kontentlar ro'yxati va o'chirish
   - 📣 Hammaga xabar yuborish
   - 📊 Statistika
+- Super Admin uchun 🔒 Majburiy obuna: Telegram kanallarini qo'shish/o'chirish va a'zolikni tekshirish
 - 📩 Aloqa: foydalanuvchi yozgan xabar adminlarga forward qilinadi
 
 ## 1. Bot yaratish
@@ -33,6 +34,7 @@ Repo GitHub'da: `itkoders/portfolio-telegram-bot`.
 3. `portfolio-bot` → **Environment** bo'limida qiymatlarni kiriting:
    - `BOT_TOKEN` — BotFather tokeni
    - `ADMIN_IDS` — sizning ID'ingiz, masalan `123456789`
+   - `SUPER_ADMIN_IDS` — Super Admin Telegram ID'si (vergul bilan). Bo'sh qolsa, `ADMIN_IDS` dagi adminlar Super Admin hisoblanadi.
    - `DATABASE_URL` — avtomatik bog'langan, o'zgartirmang
 4. Deploy tugagach loglarda `@... ishga tushdi` va `Ma'lumot bazasi tayyor (PostgreSQL)` yozuvlari chiqishi kerak.
 
@@ -64,6 +66,14 @@ Repo GitHub'da: `itkoders/portfolio-telegram-bot`.
 
 - **Faqat bitta instance** bo'lsin. Ikkita nusxa bir vaqtda ishlasa, Telegram `409 Conflict` xatosini beradi.
 - Bot ishga tushganda jadvallarni o'zi yaratadi (`schema.sql`, `IF NOT EXISTS`), qo'lda yaratish shart emas.
+
+## Majburiy obunani sozlash
+
+1. Render'da `SUPER_ADMIN_IDS` ga Super Admin Telegram ID'sini kiriting.
+2. Botni kanalga administrator qilib qo'shing. Bot a'zolikni tekshirishi uchun bu talab qilinadi.
+3. Botda `/admin` → **🔒 Majburiy obuna** → **➕ Kanal qo'shish** ni bosing.
+4. Ochiq kanal uchun `@kanal_username` yuboring; keyin `-` yuborsangiz, havola avtomatik tuziladi. Yopiq kanal uchun `-100...` kanal ID'sini, so'ng taklif havolasini yuboring.
+5. Foydalanuvchilar barcha kanallarga a'zo bo'lgach, **🔄 A'zolikni tekshirish** tugmasini bosadi.
 
 ## 3. Lokal ishga tushirish
 
